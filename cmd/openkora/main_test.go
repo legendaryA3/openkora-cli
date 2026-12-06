@@ -15,15 +15,40 @@ func TestScaffoldAllArchetypes(t *testing.T) {
 		wantFile string
 	}{
 		{
-			name: "full-stack",
+			name: "full-stack-react",
 			opts: ScaffoldOptions{
 				ID:         "acme.pharmacy",
 				Name:       "Acme Pharmacy",
 				Template:   "full-stack",
+				Framework:  "react",
 				MenuTarget: "sidebar.inventory",
 				ExtraSlots: []string{"patients.row.actions"},
 			},
 			wantFile: "src/ShellBootstrap.tsx",
+		},
+		{
+			name: "full-stack-vue",
+			opts: ScaffoldOptions{
+				ID:         "acme.lab",
+				Name:       "Acme Lab",
+				Template:   "full-stack",
+				Framework:  "vue",
+				MenuTarget: "sidebar.diagnostics",
+				ExtraSlots: []string{"patients.row.actions"},
+			},
+			wantFile: "src/PluginPage.vue",
+		},
+		{
+			name: "full-stack-angular",
+			opts: ScaffoldOptions{
+				ID:         "acme.billing",
+				Name:       "Acme Billing",
+				Template:   "full-stack",
+				Framework:  "angular",
+				MenuTarget: "sidebar.root",
+				ExtraSlots: []string{"patients.row.actions"},
+			},
+			wantFile: "src/plugin-page.component.ts",
 		},
 		{
 			name: "ui-only",

@@ -80,6 +80,7 @@ func cmdPluginInit(args []string) error {
 	nameFlag := fs.String("name", "", "Human-readable plugin name")
 	descFlag := fs.String("description", "", "Short plugin description")
 	tmplFlag := fs.String("template", "full-stack", "Archetype template: full-stack | ui-only | backend-worker")
+	fwFlag := fs.String("framework", "react", "UI framework for frontend widgets: react | vue | angular")
 	menuFlag := fs.String("menu", "sidebar.root", "Sidebar menu target: sidebar.root | sidebar.inventory | sidebar.diagnostics | sidebar.admin | none")
 	slotsFlag := fs.String("slots", "", "Comma-separated extra UI slots (e.g. patients.row.actions,dashboard.widgets)")
 	capFlag := fs.String("capability", "", "Backend capability name (defaults to <slug>.execute)")
@@ -103,6 +104,7 @@ func cmdPluginInit(args []string) error {
 		Name:        strings.TrimSpace(*nameFlag),
 		Description: strings.TrimSpace(*descFlag),
 		Template:    strings.TrimSpace(*tmplFlag),
+		Framework:   strings.TrimSpace(*fwFlag),
 		MenuTarget:  strings.TrimSpace(*menuFlag),
 		Capability:  strings.TrimSpace(*capFlag),
 		Subscribe:   strings.TrimSpace(*subFlag),
@@ -143,6 +145,7 @@ func cmdPluginInit(args []string) error {
 		opts.Name = prompt("Display Name", firstNonEmpty(opts.Name, toTitle(slug)))
 		opts.Template = prompt("Archetype (full-stack | ui-only | backend-worker)", firstNonEmpty(opts.Template, "full-stack"))
 		if opts.Template != "backend-worker" {
+			opts.Framework = prompt("UI Framework (react | vue | angular)", firstNonEmpty(opts.Framework, "react"))
 			opts.MenuTarget = prompt("Menu Target (sidebar.root | sidebar.inventory | sidebar.diagnostics | sidebar.admin | none)", firstNonEmpty(opts.MenuTarget, "sidebar.root"))
 		}
 		opts.OutDir = prompt("Output Directory", firstNonEmpty(opts.OutDir, slug))
@@ -153,7 +156,7 @@ func cmdPluginInit(args []string) error {
 		return err
 	}
 
-	fmt.Printf("Created OpenKora plugin %s (%s) in %s/\n", opts.ID, opts.Template, opts.OutDir)
+	fmt.Printf("Created OpenKora plugin %s (%s, framework=%s) in %s/\n", opts.ID, opts.Template, firstNonEmpty(opts.Framework, "none"), opts.OutDir)
 	for _, f := range files {
 		fmt.Printf("  + %s\n", f)
 	}

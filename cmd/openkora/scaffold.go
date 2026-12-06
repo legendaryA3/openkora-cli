@@ -16,6 +16,7 @@ type ScaffoldOptions struct {
 	Name        string
 	Description string
 	Template    string // full-stack | ui-only | backend-worker
+	Framework   string // react | vue | angular
 	MenuTarget  string // sidebar.root | sidebar.inventory | sidebar.diagnostics | sidebar.admin | none
 	ExtraSlots  []string
 	Capability  string
@@ -86,6 +87,15 @@ func ScaffoldPlugin(opts ScaffoldOptions) ([]string, error) {
 	case "full-stack", "ui-only", "backend-worker":
 	default:
 		return nil, fmt.Errorf("invalid template %q (expected full-stack, ui-only, or backend-worker)", opts.Template)
+	}
+	if opts.Framework == "" {
+		opts.Framework = "react"
+	}
+	opts.Framework = strings.ToLower(opts.Framework)
+	switch opts.Framework {
+	case "react", "vue", "angular":
+	default:
+		return nil, fmt.Errorf("invalid framework %q (expected react, vue, or angular)", opts.Framework)
 	}
 	if opts.OutDir == "" {
 		opts.OutDir = slug
@@ -161,6 +171,10 @@ func ScaffoldPlugin(opts ScaffoldOptions) ([]string, error) {
 
 	exposes := make(map[string]string)
 	pageSlot := "page." + slug + ".main"
+	ext := ".tsx"
+	if opts.Framework == "vue" || opts.Framework == "angular" {
+		ext = ".ts"
+	}
 
 	if hasUI {
 		manifest.FrontendRemote = "dist/frontend/remoteEntry.js"
@@ -179,8 +193,8 @@ func ScaffoldPlugin(opts ScaffoldOptions) ([]string, error) {
 					Title:       opts.Name,
 				},
 			)
-			exposes["./ShellBootstrap"] = "./src/ShellBootstrap.tsx"
-			exposes["./PluginPage"] = "./src/PluginPage.tsx"
+			exposes["./ShellBootstrap"] = "./src/ShellBootstrap" + ext
+			exposes["./PluginPage"] = "./src/PluginPage" + ext
 		}
 		for _, slot := range opts.ExtraSlots {
 			s := strings.TrimSpace(slot)
@@ -193,7 +207,7 @@ func ScaffoldPlugin(opts ScaffoldOptions) ([]string, error) {
 				ExposedPath: "./SlotWidget",
 				Title:       opts.Name,
 			})
-			exposes["./SlotWidget"] = "./src/SlotWidget.tsx"
+			exposes["./SlotWidget"] = "./src/SlotWidget" + ext
 		}
 		// Ensure at least one widget is exposed for UI plugins
 		if len(exposes) == 0 {
@@ -203,7 +217,7 @@ func ScaffoldPlugin(opts ScaffoldOptions) ([]string, error) {
 				ExposedPath: "./SlotWidget",
 				Title:       opts.Name,
 			})
-			exposes["./SlotWidget"] = "./src/SlotWidget.tsx"
+			exposes["./SlotWidget"] = "./src/SlotWidget" + ext
 		}
 	}
 
@@ -215,225 +229,18 @@ func ScaffoldPlugin(opts ScaffoldOptions) ([]string, error) {
 		return nil, err
 	}
 
-	// Frontend files
+	// Frontend files (React, Vue 3, or Angular)
 	if hasUI {
-		pkgJSON := fmt.Sprintf(`{
-  "name": "@openkora/%s",
-  "version": "1.0.0",
-  "private": true,
-  "type": "module",
-  "scripts": {
-    "dev": "vite",
-    "build": "tsc --noEmit && vite build"
-  },
-  "dependencies": {
-    "@openkora/plugin-sdk": %q,
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0"
-  },
-  "devDependencies": {
-    "@module-federation/vite": "^1.2.1",
-    "@types/react": "^19.0.0",
-    "@types/react-dom": "^19.0.0",
-    "@vitejs/plugin-react": "^4.3.4",
-    "typescript": "^5.7.2",
-    "vite": "^6.0.7"
-  }
-}
-`, slug, opts.SDKVersion)
-		if err := writeFile("package.json", pkgJSON); err != nil {
-			return nil, err
-		}
-
-		var exposeLines []string
-		for k, v := range exposes {
-			exposeLines = append(exposeLines, fmt.Sprintf("        %q: %q,", k, v))
-		}
-		viteCfg := fmt.Sprintf(`import { defineConfig } from 'vite';
-import react from '@vitejs/plugin-react';
-import { federation } from '@module-federation/vite';
-
-export default defineConfig({
-  plugins: [
-    react(),
-    federation({
-      name: %q,
-      filename: 'remoteEntry.js',
-      exposes: {
-%s
-      },
-      shared: {
-        react: { singleton: true, requiredVersion: '^19.0.0' },
-        'react-dom': { singleton: true, requiredVersion: '^19.0.0' },
-        '@openkora/plugin-sdk': { singleton: true },
-      },
-    }),
-  ],
-  build: {
-    target: 'esnext',
-    outDir: 'dist/frontend',
-  },
-});
-`, remoteName, strings.Join(exposeLines, "\n"))
-		if err := writeFile("vite.config.ts", viteCfg); err != nil {
-			return nil, err
-		}
-
-		tsconfig := `{
-  "compilerOptions": {
-    "target": "ES2022",
-    "module": "ESNext",
-    "moduleResolution": "Bundler",
-    "jsx": "react-jsx",
-    "strict": true,
-    "skipLibCheck": true,
-    "noEmit": true
-  },
-  "include": ["src"]
-}
-`
-		if err := writeFile("tsconfig.json", tsconfig); err != nil {
-			return nil, err
-		}
-
-		indexHTML := fmt.Sprintf(`<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <title>%s — OpenKora Plugin</title>
-  </head>
-  <body>
-    <div id="root"></div>
-  </body>
-</html>
-`, opts.Name)
-		if err := writeFile("index.html", indexHTML); err != nil {
-			return nil, err
-		}
-
-		if _, ok := exposes["./ShellBootstrap"]; ok {
-			readPerm := opts.Permissions[0]
-			bootstrapTSX := fmt.Sprintf(`import { useEffect } from 'react';
-import { emrEventBus, type MenuItemContribution } from '@openkora/plugin-sdk';
-
-const MENU_ITEMS: MenuItemContribution[] = [
-  {
-    id: '%s:main',
-    label: %q,
-    target: %q,
-    slot: %q,
-    permission: %q,
-    badge: 'Plugin',
-    order: 80,
-  },
-];
-
-export function ShellBootstrap() {
-  useEffect(() => {
-    const publish = () => emrEventBus.emit('nav.menu.register', MENU_ITEMS);
-    publish();
-    const unsub = emrEventBus.subscribe('nav.menu.discover', publish);
-    return () => {
-      unsub();
-      for (const item of MENU_ITEMS) {
-        emrEventBus.emit('nav.menu.unregister', { id: item.id });
-      }
-    };
-  }, []);
-
-  return null;
-}
-
-export default ShellBootstrap;
-`, slug, opts.Name, opts.MenuTarget, pageSlot, readPerm)
-			if err := writeFile("src/ShellBootstrap.tsx", bootstrapTSX); err != nil {
+		if opts.Framework == "vue" {
+			if err := scaffoldVueFrontend(writeFile, opts, slug, remoteName, pageSlot, exposes); err != nil {
 				return nil, err
 			}
-		}
-
-		if _, ok := exposes["./PluginPage"]; ok {
-			reqTopic := slug + ".requested"
-			if opts.Subscribe != "" {
-				reqTopic = opts.Subscribe
-			}
-			doneTopic := slug + ".completed"
-			pageTSX := fmt.Sprintf(`import React, { useEffect, useState } from 'react';
-import { emitEmrEvent, emrEventBus, useCurrentFacility } from '@openkora/plugin-sdk';
-
-export function PluginPage({ contextData }: { contextData?: Record<string, unknown> }) {
-  const { facility } = useCurrentFacility();
-  const [events, setEvents] = useState<unknown[]>([]);
-
-  useEffect(() => {
-    return emrEventBus.subscribe(%q, (evt) => {
-      setEvents((prev) => [evt.payload, ...prev.slice(0, 9)]);
-    });
-  }, []);
-
-  return (
-    <div className="space-y-4">
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <h2 className="text-lg font-bold text-slate-900">%s</h2>
-            <p className="text-xs text-slate-500">
-              Plugin %s · Facility: {facility?.name ?? 'Unknown'} · Route: {String(contextData?.routeId ?? '')}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => emitEmrEvent(%q, { source: 'ui', timestamp: new Date().toISOString() })}
-            className="rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700"
-          >
-            Emit Test Event
-          </button>
-        </div>
-      </div>
-
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-        <div className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-500">
-          Recent %s Events ({events.length})
-        </div>
-        {events.length === 0 ? (
-          <p className="text-xs text-slate-400">No events received yet.</p>
-        ) : (
-          <pre className="overflow-auto rounded-lg bg-slate-50 p-3 text-xs text-slate-700">
-            {JSON.stringify(events, null, 2)}
-          </pre>
-        )}
-      </div>
-    </div>
-  );
-}
-
-export default PluginPage;
-`, doneTopic, opts.Name, opts.ID, reqTopic, doneTopic)
-			if err := writeFile("src/PluginPage.tsx", pageTSX); err != nil {
+		} else if opts.Framework == "angular" {
+			if err := scaffoldAngularFrontend(writeFile, opts, slug, remoteName, pageSlot, exposes); err != nil {
 				return nil, err
 			}
-		}
-
-		if _, ok := exposes["./SlotWidget"]; ok {
-			widgetTSX := fmt.Sprintf(`import React from 'react';
-import { emitEmrEvent, useCurrentFacility } from '@openkora/plugin-sdk';
-
-export function SlotWidget({ contextData }: { contextData?: Record<string, unknown> }) {
-  const { facility } = useCurrentFacility();
-  return (
-    <button
-      type="button"
-      onClick={() => emitEmrEvent('%s.requested', { facilityId: facility?.id, contextData })}
-      className="inline-flex items-center gap-1.5 rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-800 hover:bg-teal-100"
-      title="%s (%s)"
-    >
-      %s
-    </button>
-  );
-}
-
-export default SlotWidget;
-`, slug, opts.Name, opts.ID, opts.Name)
-			if err := writeFile("src/SlotWidget.tsx", widgetTSX); err != nil {
+		} else {
+			if err := scaffoldReactFrontend(writeFile, opts, slug, remoteName, pageSlot, exposes); err != nil {
 				return nil, err
 			}
 		}

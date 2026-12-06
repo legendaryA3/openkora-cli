@@ -47,6 +47,8 @@ func scaffoldReactFrontend(writeFile fileWriter, opts ScaffoldOptions, slug, rem
   },
   "dependencies": {
     "@openkora/plugin-sdk": %q,
+    "@openkora/tokens": "^0.1.0",
+    "@openkora/ui-react": "^0.1.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
@@ -300,6 +302,8 @@ func scaffoldVueFrontend(writeFile fileWriter, opts ScaffoldOptions, slug, remot
     "build": "vite build"
   },
   "dependencies": {
+    "@openkora/tokens": "^0.1.0",
+    "@openkora/ui-vue": "^0.1.0",
     "vue": "^3.5.13"
   },
   "devDependencies": {
@@ -499,6 +503,8 @@ func scaffoldAngularFrontend(writeFile fileWriter, opts ScaffoldOptions, slug, r
     "build": "vite build"
   },
   "dependencies": {
+    "@openkora/tokens": "^0.1.0",
+    "@openkora/ui-angular": "^0.1.0",
     "@angular/common": "^19.0.0",
     "@angular/core": "^19.0.0",
     "@angular/platform-browser": "^19.0.0",

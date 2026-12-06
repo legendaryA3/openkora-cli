@@ -80,7 +80,8 @@ func cmdPluginInit(args []string) error {
 	nameFlag := fs.String("name", "", "Human-readable plugin name")
 	descFlag := fs.String("description", "", "Short plugin description")
 	tmplFlag := fs.String("template", "full-stack", "Archetype template: full-stack | ui-only | backend-worker")
-	fwFlag := fs.String("framework", "react", "UI framework for frontend widgets: react | vue | angular")
+	frontFwFlag := fs.String("front-framework", "react", "Frontend UI framework: react | vue | angular (default: react)")
+	fwAliasFlag := fs.String("framework", "", "Alias for --front-framework")
 	menuFlag := fs.String("menu", "sidebar.root", "Sidebar menu target: sidebar.root | sidebar.inventory | sidebar.diagnostics | sidebar.admin | none")
 	slotsFlag := fs.String("slots", "", "Comma-separated extra UI slots (e.g. patients.row.actions,dashboard.widgets)")
 	capFlag := fs.String("capability", "", "Backend capability name (defaults to <slug>.execute)")
@@ -99,12 +100,17 @@ func cmdPluginInit(args []string) error {
 		pluginID = strings.TrimSpace(fs.Arg(0))
 	}
 
+	chosenFramework := strings.TrimSpace(*frontFwFlag)
+	if strings.TrimSpace(*fwAliasFlag) != "" {
+		chosenFramework = strings.TrimSpace(*fwAliasFlag)
+	}
+
 	opts := ScaffoldOptions{
 		ID:          pluginID,
 		Name:        strings.TrimSpace(*nameFlag),
 		Description: strings.TrimSpace(*descFlag),
 		Template:    strings.TrimSpace(*tmplFlag),
-		Framework:   strings.TrimSpace(*fwFlag),
+		Framework:   chosenFramework,
 		MenuTarget:  strings.TrimSpace(*menuFlag),
 		Capability:  strings.TrimSpace(*capFlag),
 		Subscribe:   strings.TrimSpace(*subFlag),
